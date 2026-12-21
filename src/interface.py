@@ -5,7 +5,7 @@ from pathlib import Path
 import streamlit as st
 
 
-def iniciar():
+def iniciar(demo=False):
     css = Path(__file__).with_name('painel.css').read_text(encoding='utf8')
     st.markdown(f'<style>{css}</style>',unsafe_allow_html=True)
     st.sidebar.markdown("""
@@ -15,6 +15,8 @@ def iniciar():
     <circle cx="22" cy="22" r="3.5" fill="#61DFCA"/></svg>
     <div>PET-Saúde Digital<small>UFRGS &nbsp; / &nbsp; GAT05</small></div></div>
     """,unsafe_allow_html=True)
+    if demo:
+        st.sidebar.caption('Versão online · RS 2024 agregado e simulação independente')
     return st.sidebar.radio('Origem dos dados',['Dados reais','Dados sintéticos'],
                             horizontal=True,key='origem',label_visibility='collapsed')
 

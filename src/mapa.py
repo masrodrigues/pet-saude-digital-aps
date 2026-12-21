@@ -46,6 +46,9 @@ def mostrar_mapa(engine, meses, indices, intervalo):
                  WHERE territorio<>'RS' AND competencia=:comp AND sigtap=:codigo
                  AND fonte IN ('triagem_rs_2024','puerperio_rs_2024')"""
     with engine.connect() as con:
+        if i == 0 and con.dialect.name == 'sqlite':
+            sql = """SELECT ibge_res id, SUM(total) valor FROM Resumo
+                     WHERE competencia BETWEEN :inicio AND :fim GROUP BY ibge_res"""
         if regional and not con.dialect.has_table(con, 'Real_SISVAN_AME'):
             st.info('SISVAN indisponível.')
             return

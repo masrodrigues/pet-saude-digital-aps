@@ -86,11 +86,8 @@ def mostrar(engine):
             from src.sinasc import mostrar_analises
             mostrar_analises(con, params, ids, locais)
             return
-        nascimentos = pd.read_sql(text("""
-            SELECT ibge_res ibge, competencia, COUNT(*) total FROM Real_Nascimento
-            WHERE fonte='sinasc_rs_2024' AND competencia BETWEEN :inicio AND :fim
-            GROUP BY ibge_res, competencia
-        """),con,params=params)
+        from src.demo import sql_nascimentos
+        nascimentos = pd.read_sql(text(sql_nascimentos(con)),con,params=params)
         total_rs = nascimentos.total.sum(min_count=1)
         nascimentos = nascimentos[nascimentos.ibge.isin(ids)]
         producao = pd.read_sql(text("""

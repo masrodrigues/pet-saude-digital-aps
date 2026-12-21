@@ -9,7 +9,7 @@ import unittest
 class RealTests(unittest.TestCase):
     def test_qualidade(self):
         from streamlit.testing.v1 import AppTest
-        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app/app.py'), default_timeout=40).run()
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / os.getenv('PET_ENTRYPOINT','app/app.py')), default_timeout=40).run()
         app.sidebar.radio[1].set_value('Qualidade e consistência').run()
         self.assertFalse(app.exception)
         self.assertFalse(app.error)
@@ -30,7 +30,7 @@ class RealTests(unittest.TestCase):
 
     def test_sinasc(self):
         from streamlit.testing.v1 import AppTest
-        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app/app.py'), default_timeout=30).run()
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / os.getenv('PET_ENTRYPOINT','app/app.py')), default_timeout=30).run()
         app.sidebar.radio[1].set_value('Análises avançadas').run()
         for i, (validos, casos) in enumerate([(None,None),(111730,14549),(111647,1259),
                                               (111762,11092),(111986,11122)]):
@@ -51,7 +51,7 @@ class RealTests(unittest.TestCase):
 
     def test_alegrete(self):
         from streamlit.testing.v1 import AppTest
-        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app/app.py'), default_timeout=30).run()
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / os.getenv('PET_ENTRYPOINT','app/app.py')), default_timeout=30).run()
         app.sidebar.radio[1].set_value('Triagem neonatal').run()
         app.sidebar.selectbox[1].select('430040').run()
         self.assertFalse(app.exception)
@@ -65,7 +65,7 @@ class RealTests(unittest.TestCase):
 
     def test_real(self):
         from streamlit.testing.v1 import AppTest
-        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app/app.py'), default_timeout=30).run()
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / os.getenv('PET_ENTRYPOINT','app/app.py')), default_timeout=30).run()
         self.assertEqual([m.value for m in app.metric][:6],
                          ['111.988','9.384','9.564','71,68%','Sem datas','52,28%'])
         self.assertFalse(app.date_input)
@@ -99,7 +99,7 @@ class RealTests(unittest.TestCase):
 class DashboardTests(unittest.TestCase):
     def test_metrics_filters_and_empty_period(self):
         from streamlit.testing.v1 import AppTest
-        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app/app.py'), default_timeout=30).run()
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / os.getenv('PET_ENTRYPOINT','app/app.py')), default_timeout=30).run()
         app.sidebar.radio[0].set_value('Dados sintéticos').run()
         self.assertFalse(app.exception)
         self.assertFalse(app.error)

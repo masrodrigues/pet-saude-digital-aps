@@ -20,7 +20,19 @@ def mostrar_analises(con, params, ids, locais):
     st.caption('Nascidos vivos por residência materna · SINASC 2024')
     escolha = st.selectbox('Cruzamento', list(CRUZAMENTOS))
     chave, eixo, medida = CRUZAMENTOS[escolha]
-    query = text(SQL).bindparams(bindparam('municipios', expanding=True))
+    sql = SQL
+    if con.dialect.name == 'sqlite':
+        sql = """WITH resumo AS (
+            SELECT grupo,SUM(nascimentos) nascimentos,SUM(validos) validos,SUM(casos) casos
+            FROM Cruzamento WHERE analise=:analise AND ibge_res IN :municipios
+            AND competencia BETWEEN :inicio AND :fim GROUP BY grupo
+        )
+        SELECT grupo,nascimentos,validos,casos,
+               ROUND(100.0*casos/NULLIF(validos,0),2) taxa,
+               ROUND(100.0*SUM(CASE WHEN grupo IS NOT NULL THEN casos END) OVER ()
+                     /NULLIF(SUM(CASE WHEN grupo IS NOT NULL THEN validos END) OVER (),0),2) referencia
+        FROM resumo ORDER BY taxa DESC,grupo"""
+    query = text(sql).bindparams(bindparam('municipios', expanding=True))
     dados = pd.read_sql(query, con, params=dict(params, municipios=ids, analise=chave))
     if dados.empty:
         st.info('Sem nascimentos registrados neste território e período.')
@@ -69,4 +81,4 @@ def mostrar_analises(con, params, ids, locais):
     with st.expander('Método e consulta SQL'):
         st.write('Proporção = casos divididos pelos nascimentos com as duas variáveis conhecidas. '
                  'Escolaridade em anos concluídos. O código 9 de escolaridade e o 99 de Apgar são ignorados.')
-        st.code(SQL,language='sql')
+        st.code(sql,language='sql')

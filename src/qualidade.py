@@ -30,7 +30,14 @@ def matriz_mensal(ids, meses, nascimentos, producao, pessoas, tipos):
 
 
 def mostrar_qualidade(con, ids, locais, meses, nascimentos, producao, pessoas, ame, tipos):
-    q = text(SQL).bindparams(bindparam('ids',expanding=True))
+    online = con.dialect.name == 'sqlite'
+    sql = SQL
+    if online:
+        campos = ['total','completos','divergentes','mes_div','peso_div','gest_div','apgar_div']
+        campos += [k+s for k in CAMPOS for s in ('_a','_i')]
+        sql = 'SELECT '+','.join(f'COALESCE(SUM({k}),0) AS {k}' for k in campos)
+        sql += ' FROM Resumo WHERE ibge_res IN :ids AND competencia BETWEEN :inicio AND :fim'
+    q = text(sql).bindparams(bindparam('ids',expanding=True))
     r = con.execute(q,dict(ids=ids,inicio=meses[0],fim=meses[-1])).mappings().one()
     n = r['total']
     grade = matriz_mensal(ids,meses,nascimentos,producao,pessoas,tipos)
@@ -93,7 +100,8 @@ def mostrar_qualidade(con, ids, locais, meses, nascimentos, producao, pessoas, a
             baixar(detalhe,'registros_municipais')
     with fontes:
         st.info('Verificações fixas do RS em 2024, independentes dos filtros municipais e mensais.')
-        total = con.execute(text("SELECT COUNT(*) FROM Real_Nascimento WHERE fonte='sinasc_rs_2024'")).scalar_one()
+        total = con.execute(text('SELECT SUM(total) FROM Resumo' if online else
+                                 "SELECT COUNT(*) FROM Real_Nascimento WHERE fonte='sinasc_rs_2024'")).scalar_one()
         st.write(f'Triagem neonatal · O painel estadual informa 111.988 nascidos vivos. A base de nascimentos apresenta {total:,}. Diferença absoluta de {abs(total-111988)}.'.replace(',','.'))
         st.caption('O total de referência foi transcrito do painel PNTN. A igualdade de totais não demonstra vínculo individual.')
         if ame.empty:

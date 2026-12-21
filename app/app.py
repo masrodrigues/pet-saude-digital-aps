@@ -15,7 +15,14 @@ st.set_page_config(page_title='PET-Saúde Digital | APS', page_icon='🩺', layo
 
 
 @st.cache_resource
-def engine():
+def engine(demo=False, real=False):
+    if demo and real:
+        from sqlalchemy import create_engine
+        db = Path(__file__).resolve().parents[1]/'database/rs2024.sqlite'
+        return create_engine(f'sqlite:///file:{db.as_posix()}?mode=ro&immutable=1&uri=true')
+    if demo:
+        from src.demo import criar_banco
+        return criar_banco()
     return get_engine()
 
 
@@ -24,11 +31,12 @@ def percentage(value):
 
 
 from src.interface import iniciar, titulo, acoes, resumo
-mode = iniciar()
+demo = globals().get('DEMO', False)
+mode = iniciar(demo)
 if mode == 'Dados reais':
     from src.painel_real import mostrar
     try:
-        mostrar(engine())
+        mostrar(engine(demo, real=True))
     except (SQLAlchemyError, KeyError):
         st.error('Verifique a conexão e as cargas reais de SINASC, SIAPS e SIA/SUS no MySQL.')
     st.stop()
@@ -37,7 +45,7 @@ titulo('Acompanhamento pós-parto','Porto Alegre','Simulação de atendimentos',
 st.info('Porto Alegre · Rio Grande do Sul — UBS e atendimentos fictícios, com referências territoriais locais. Corte de observação: 27/09/2026.')
 
 try:
-    with engine().connect() as connection:
+    with engine(demo).connect() as connection:
         units = unidades(connection)
 except (SQLAlchemyError, KeyError):
     st.error('Não foi possível conectar ao banco. Verifique se o serviço MySQL está disponível e configurado.')
@@ -65,7 +73,7 @@ if reference > date(2026, 9, 27):
 filters = dict(data_referencia=reference, data_inicio=period[0], data_fim=period[1],
                id_ubs=unit, distrito=None if district == 'Todos' else district)
 try:
-    with engine().connect() as connection:
+    with engine(demo).connect() as connection:
         metrics = indicadores(connection, **filters)
         pending = busca_ativa(connection, **filters)
         screening, feeding = distribuicoes(connection, **filters)

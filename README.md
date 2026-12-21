@@ -1,5 +1,20 @@
 # PET-Saúde Digital — APS
 
+## Versão online privada
+
+No Streamlit Community Cloud, selecione a branch `main`, a entrada
+`streamlit_app.py` e Python 3.12. Mantenha o acesso restrito aos convidados.
+Para reproduzir essa versão, instale `requirements.txt` e execute
+`streamlit run streamlit_app.py` na raiz. Ela usa o arquivo somente leitura
+`database/rs2024.sqlite` e gera a simulação separadamente em memória.
+Os agregados têm recortes pequenos, inclusive municípios com um único
+nascimento no mês. Revise o risco de identificação antes de abrir o acesso.
+
+O arquivo de 2024 não sincroniza com o banco local. Para atualizá-lo, rode
+`python -m src.exportar_online` na raiz com as variáveis MySQL configuradas
+e confira os totais antes de enviar o arquivo. O Docker local continua
+usando `app/app.py` e MySQL.
+
 ## Dados reais do RS em 2024
 
 Com o MySQL local do Compose ativo e PyMySQL instalado, execute
