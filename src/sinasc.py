@@ -18,7 +18,8 @@ CRUZAMENTOS = {
 
 def mostrar_analises(con, params, ids, locais):
     st.caption('Nascidos vivos por residência materna · SINASC 2024')
-    escolha = st.selectbox('Cruzamento', list(CRUZAMENTOS))
+    opcoes = [k for k,v in CRUZAMENTOS.items() if con.dialect.name != 'sqlite' or v[0] != 'municipio']
+    escolha = st.selectbox('Cruzamento', opcoes)
     chave, eixo, medida = CRUZAMENTOS[escolha]
     sql = SQL
     if con.dialect.name == 'sqlite':

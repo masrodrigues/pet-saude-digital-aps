@@ -21,6 +21,10 @@ class RealTests(unittest.TestCase):
         grade = app.dataframe[2].value.set_index('Indicador')
         self.assertEqual(grade.loc['Coletas · pessoas','Zero informado'],1467)
         self.assertEqual(grade.loc['Consultas · procedimentos','Municípios sem nenhum registro'],440)
+        if os.getenv('PET_ENTRYPOINT') == 'streamlit_app.py':
+            self.assertEqual(len(app.sidebar.selectbox),1)
+            self.assertFalse(app.select_slider)
+            return
         app.sidebar.selectbox[1].select('430040').run()
         self.assertEqual(app.metric[0].value,'705')
         app.select_slider[0].set_range('Jan','Fev').run()
@@ -35,6 +39,11 @@ class RealTests(unittest.TestCase):
         for i, (validos, casos) in enumerate([(None,None),(111730,14549),(111647,1259),
                                               (111762,11092),(111986,11122)]):
             box = next(b for b in app.selectbox if b.label=='Cruzamento')
+            if i==4 and os.getenv('PET_ENTRYPOINT') == 'streamlit_app.py':
+                self.assertEqual(len(box.options),4)
+                self.assertEqual(len(app.sidebar.selectbox),1)
+                self.assertFalse(app.select_slider)
+                return
             box.select(box.options[i]).run()
             self.assertFalse(app.exception)
             self.assertFalse(app.error)

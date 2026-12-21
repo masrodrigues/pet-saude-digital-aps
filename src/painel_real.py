@@ -59,6 +59,7 @@ def mostrar(engine):
             titulo(tema,'Rio Grande do Sul',f'{a} a {b} de 2024')
             mostrar_mapa(engine,MESES,indices,[f'2024-{m+1:02}' for m in range(MESES.index(a),MESES.index(b)+1)])
             return
+        agregado = con.dialect.name == 'sqlite' and tema in ('Análises avançadas','Qualidade e consistência')
         with st.sidebar:
             reg = st.selectbox('Região de saúde', ['RS'] + list(regioes),
                                format_func=lambda k: regioes.get(k,'Todas as regiões'), key='regiao')
@@ -66,7 +67,9 @@ def mostrar(engine):
             ids.sort(key=lambda k: locais[k]['nome'])
             cidade = 'RS'
             a,b = 'Jan','Dez'
-            if indices != [5]:
+            if agregado:
+                st.caption('Versão pública · Análises anuais por região ou estado para proteger grupos pequenos.')
+            elif indices != [5]:
                 cidade = st.selectbox('Município', ['RS']+ids,
                     format_func=lambda k: 'Todos' if k=='RS' else locais[k]['nome'],key='cidade')
                 a,b = st.select_slider('Período', MESES, value=('Jan','Dez'),key='periodo')
