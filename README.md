@@ -234,3 +234,29 @@ Validacao em 20/11/2026: oito testes aprovados no conteiner. Na coorte sintetica
 com referencia 27/09/2026, o MySQL retornou 3.500/5.000 triagens oportunas
 (70%), 3.250/5.000 partos com consulta precoce (65%), 3.208/4.500 primeiras
 consultas com AME (71,29%) e 400 RN para busca ativa.
+
+## Série histórica do RS
+
+Em Dados reais, abra Série histórica e selecione o grupo de indicadores. Os CSVs em database são agregados e funcionam tanto com MySQL local quanto com a demonstração SQLite. Essa extensão não altera as tabelas de 2024.
+
+- **Nascimentos e pré-natal** usa município de residência da mãe e mês de nascimento.
+- **Triagem e puerpério** soma quantidades do SIA/SUS por município do estabelecimento e competência. Os códigos são 0201020050 e 0301010129. Se a fonte não cobre todos os meses pedidos, o ano fica vazio. Ausência de linha municipal não comprova que não houve atendimento.
+- **Prazo do Teste do Pezinho** traz totais anuais do RS transcritos das páginas Cobertura e Dados Sobre Coleta do [PNTN](https://www.gov.br/saude/pt-br/composicao/saes/triagem-neonatal/painel). A taxa de coleta de 3 a 5 dias usa os triados. A cobertura usa o total SINASC exibido no próprio PNTN. Para 2025 esse denominador difere em 13 do arquivo de nascimentos.
+- **Aleitamento exclusivo** usa o [SISVAN](https://sisaps.saude.gov.br/sisvan/relatoriopublico), consumo alimentar, todos os meses, estado RS, todas as regiões de saúde, menores de seis meses. A taxa estadual divide a soma dos casos pela soma dos acompanhados.
+- O SIAPS mede pessoas. A comparação mensal de procedimentos do SIA/SUS não substitui essa série. Evite somar pessoas entre competências.
+
+### Reprodução
+
+Os endereços de origem dos ZIPs estão nos scripts. Guarde os arquivos nacionais em data, fora do Git. Para o SIA, nomeie os ZIPs sia2023.zip, sia2025.zip e sia2026.zip. A edição 2024 aproveita data/sia_rs_2024/procedimentos.csv. O importador SISVAN lê RelatorioConsumoAlimentar*.xlsx da pasta Downloads e requer openpyxl.
+
+    python scripts/serie_sinasc.py
+    python scripts/serie_sia.py 2023 2024 2025 2026
+    python scripts/serie_sisvan.py
+    python -m unittest discover -s tests -p test_series.py
+    docker compose up -d --build app
+
+Depois de atualizar uma edição, revise a cobertura mensal, os totais de referência dos testes e as legendas antes de publicar.
+
+O importador do SIAPS recebe os caminhos dos CSVs como argumentos de python scripts/serie_siaps.py. Use um arquivo por ano e procedimento, com competências contínuas desde janeiro, pessoas com procedimentos realizados, estado Rio Grande do Sul, sem outras restrições territoriais. Para triagem, selecione menores de um ano. Para consulta puerperal, mantenha todas as idades. O painel usa apenas a linha Total do relatório estadual.
+
+O relatório do SISVAN de 2026 foi transcrito da consulta em tela e conferido pelo total estadual. O script usa a transcrição quando a planilha do ano não está disponível.

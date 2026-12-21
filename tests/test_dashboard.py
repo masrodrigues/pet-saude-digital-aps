@@ -7,6 +7,25 @@ import unittest
 
 @unittest.skipUnless(os.environ.get('PET_TEST_REAL') == '1', 'Requer bases RS 2024')
 class RealTests(unittest.TestCase):
+    def test_ano_global(self):
+        from streamlit.testing.v1 import AppTest
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / os.getenv('PET_ENTRYPOINT','app/app.py')), default_timeout=45).run()
+        self.assertEqual(app.selectbox(key='ano_filtro').value,'2024')
+        for ano, total in [('2023','120.974'),('2025','115.752'),('2026','59.176')]:
+            app.selectbox(key='ano_filtro').set_value(ano).run()
+            self.assertFalse(app.exception or app.error)
+            self.assertEqual(app.metric[0].value,total)
+        app.select_slider(key='periodo2026').set_range('Jan','Ago').run()
+        self.assertEqual(app.metric[1].value,'Sem total')
+        for tema in ('Série histórica','Mapa territorial','Triagem neonatal','Aleitamento materno exclusivo',
+                     'Análises avançadas','Qualidade e consistência','Consulta puerperal','Nascimentos','Visão geral'):
+            app.radio(key='pagina').set_value(tema).run()
+            self.assertFalse(app.exception or app.error,tema)
+            if tema!='Série histórica':
+                self.assertEqual(app.selectbox(key='ano_filtro').value,'2026')
+        app.selectbox(key='ano_filtro').set_value('2024').run()
+        self.assertEqual(app.metric[0].value,'111.988')
+
     def test_qualidade(self):
         from streamlit.testing.v1 import AppTest
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / os.getenv('PET_ENTRYPOINT','app/app.py')), default_timeout=40).run()
@@ -22,10 +41,10 @@ class RealTests(unittest.TestCase):
         self.assertEqual(grade.loc['Coletas · pessoas','Zero informado'],1467)
         self.assertEqual(grade.loc['Consultas · procedimentos','Municípios sem nenhum registro'],440)
         if os.getenv('PET_ENTRYPOINT') == 'streamlit_app.py':
-            self.assertEqual(len(app.sidebar.selectbox),1)
+            self.assertEqual(len(app.sidebar.selectbox),2)
             self.assertFalse(app.select_slider)
             return
-        app.sidebar.selectbox[1].select('430040').run()
+        app.selectbox(key='cidade').select('430040').run()
         self.assertEqual(app.metric[0].value,'705')
         app.select_slider[0].set_range('Jan','Fev').run()
         grade = app.dataframe[2].value.set_index('Indicador')
@@ -41,19 +60,19 @@ class RealTests(unittest.TestCase):
             box = next(b for b in app.selectbox if b.label=='Cruzamento')
             if i==4 and os.getenv('PET_ENTRYPOINT') == 'streamlit_app.py':
                 self.assertEqual(len(box.options),4)
-                self.assertEqual(len(app.sidebar.selectbox),1)
+                self.assertEqual(len(app.sidebar.selectbox),2)
                 self.assertFalse(app.select_slider)
                 return
             box.select(box.options[i]).run()
             self.assertFalse(app.exception)
             self.assertFalse(app.error)
             self.assertEqual(app.metric[0].value,'111.988')
-            tabela = app.dataframe[0].value
+            tabela = next(d.value for d in app.dataframe if 'Pares válidos' in d.value.columns)
             if validos:
                 self.assertEqual(tabela['Pares válidos'].sum(),validos)
                 self.assertEqual(tabela['Casos'].sum(),casos)
         self.assertEqual(len(tabela),497)
-        app.sidebar.selectbox[1].select('430040').run()
+        app.selectbox(key='cidade').select('430040').run()
         self.assertEqual(app.metric[0].value,'705')
         app.select_slider[0].set_range('Jan','Fev').run()
         self.assertTrue(0<int(app.metric[0].value)<705)
@@ -62,7 +81,7 @@ class RealTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / os.getenv('PET_ENTRYPOINT','app/app.py')), default_timeout=30).run()
         app.sidebar.radio[1].set_value('Triagem neonatal').run()
-        app.sidebar.selectbox[1].select('430040').run()
+        app.selectbox(key='cidade').select('430040').run()
         self.assertFalse(app.exception)
         self.assertEqual([m.value for m in app.metric][:3],['705','263','37,30%'])
         self.assertEqual(app.radio[0].value,'Pessoas atendidas')
@@ -86,18 +105,18 @@ class RealTests(unittest.TestCase):
             self.assertEqual(len(app.dataframe[-1].value), n)
 
 
-        app.sidebar.selectbox[1].select('430057').run()
+        app.selectbox(key='cidade').select('430057').run()
         app.select_slider[0].set_range('Jan', 'Fev').run()
         self.assertEqual(app.metric[3].value,'Só RS anual')
         self.assertEqual(len(app.dataframe[0].value),2)
         self.assertFalse(app.exception)
         app.sidebar.radio[1].set_value('Aleitamento materno exclusivo').run()
-        app.sidebar.selectbox[0].select('01').run()
+        app.selectbox(key='regiao').select('01').run()
         self.assertEqual([m.value for m in app.metric][:3],['60,54%','89','147'])
-        app.sidebar.selectbox[0].select('RS').run()
+        app.selectbox(key='regiao').select('RS').run()
         for tema, esperado in [('Triagem neonatal','32.626'),('Consulta puerperal','42.274'),('Nascimentos','111.988')]:
             app.sidebar.radio[1].set_value(tema).run()
-            app.sidebar.selectbox[1].select('RS').run()
+            app.selectbox(key='cidade').select('RS').run()
             app.select_slider[0].set_range('Jan','Dez').run()
             self.assertFalse(app.exception)
             self.assertFalse(app.error)

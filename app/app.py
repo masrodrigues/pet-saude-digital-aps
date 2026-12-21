@@ -78,6 +78,8 @@ try:
         pending = busca_ativa(connection, **filters)
         screening, feeding = distribuicoes(connection, **filters)
         advanced = avancados(connection, **filters)
+        from src.experimental import consultar, mostrar_experimentos
+        experimentos = consultar(connection, filters)
 except SQLAlchemyError:
     st.error('Não foi possível consultar os indicadores. Verifique a disponibilidade e o esquema do banco.')
     st.stop()
@@ -205,3 +207,5 @@ with st.expander('Como interpretar os indicadores'):
              'AME inicial considera somente partos com consulta. Gêmeos não duplicam o denominador dos indicadores maternos. '
              'A UBS é a de referência do parto. Percentuais sem denominador aparecem como travessão. '
              'A busca ativa representa ausência de coleta registrada, não comprova que o exame não ocorreu.')
+
+mostrar_experimentos(*experimentos)

@@ -12,11 +12,13 @@ SQL_FILE = Path(__file__).resolve().parents[1] / 'database' / 'queries.sql'
 
 def query_sql(name):
     source = SQL_FILE.with_name('advanced.sql') if name in ('atrasos_ubs', 'acompanhamento_ame', 'prioridade_consulta') else SQL_FILE
+    if name in ('perfil', 'ranking', 'exemplo'):
+        source = SQL_FILE.with_name('propostas_artigo.sql')
     sections = re.split(r'^-- query: (\w+)\s*$', source.read_text(encoding='utf-8'), flags=re.M)
     queries = dict(zip(sections[1::2], sections[2::2]))
     if name not in queries:
         raise ValueError(f'Consulta desconhecida: {name}')
-    return text(re.sub(r'@(\w+)', r':\1', queries[name].strip().rstrip(';')))
+    return text(re.sub(r'@(\w+)', r':\1', queries[name].split(';', 1)[0].strip() if source.name == 'propostas_artigo.sql' else queries[name].strip().rstrip(';')))
 
 
 def parameters(data_referencia, data_inicio=None, data_fim=None, id_ubs=None, distrito=None):

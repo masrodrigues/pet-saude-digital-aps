@@ -15,7 +15,8 @@ def limites(regional):
 
 
 def mostrar_mapa(engine, meses, indices, intervalo):
-    st.subheader('Comparação territorial · RS 2024')
+    ano = intervalo[0][:4]
+    st.subheader(f'Comparação territorial · RS {ano}')
     st.caption('O mapa compara todo o estado para o tema escolhido. Passe o cursor sobre o território para consultar o valor.')
     opcoes = ['Nascidos vivos por residência materna', 'Coletas realizadas', 'Consultas puerperais',
               'Pessoas com coleta', 'Pessoas com consulta puerperal', 'Aleitamento exclusivo em menores de 6 meses']
@@ -23,11 +24,11 @@ def mostrar_mapa(engine, meses, indices, intervalo):
     i = opcoes.index(escolha)
     regional = i == 5
     inicio, fim = intervalo[0], intervalo[-1]
-    comp = '2024' if len(intervalo)==12 else inicio
-    if i in (3,4) and 1 < len(intervalo) < 12:
+    comp = ano if len(intervalo)==12 else inicio
+    if ano=='2024' and i in (3,4) and 1 < len(intervalo) < 12:
         comp = st.selectbox('Mês para comparar pessoas', intervalo)
     if regional:
-        st.caption('Regiões de saúde · ano completo de 2024')
+        st.caption(f'Regiões de saúde · relatório de {ano}, independente dos meses selecionados.')
     params = dict(inicio=inicio, fim=fim, comp=comp, codigo='0201020050' if i in (1,3) else '0301010129')
     if regional:
         sql = """SELECT regiao, ame, acompanhados FROM Real_SISVAN_AME
@@ -45,14 +46,20 @@ def mostrar_mapa(engine, meses, indices, intervalo):
         sql = """SELECT territorio id, pessoas valor FROM Real_SIAPS
                  WHERE territorio<>'RS' AND competencia=:comp AND sigtap=:codigo
                  AND fonte IN ('triagem_rs_2024','puerperio_rs_2024')"""
-    with engine.connect() as con:
-        if i == 0 and con.dialect.name == 'sqlite':
-            sql = """SELECT ibge_res id, SUM(total) valor FROM Resumo
-                     WHERE competencia BETWEEN :inicio AND :fim GROUP BY ibge_res"""
-        if regional and not con.dialect.has_table(con, 'Real_SISVAN_AME'):
-            st.info('SISVAN indisponível.')
+    if ano!='2024':
+        from src.ano import mapa_ano
+        df = mapa_ano(ano, intervalo, i, params['codigo'])
+        if df is None:
             return
-        df = pd.read_sql(text(sql), con, params=params)
+    else:
+        with engine.connect() as con:
+            if i == 0 and con.dialect.name == 'sqlite':
+                sql = """SELECT ibge_res id, SUM(total) valor FROM Resumo
+                         WHERE competencia BETWEEN :inicio AND :fim GROUP BY ibge_res"""
+            if regional and not con.dialect.has_table(con, 'Real_SISVAN_AME'):
+                st.info('SISVAN indisponível.')
+                return
+            df = pd.read_sql(text(sql), con, params=params)
     geo = limites(regional)
     if regional:
         df['id'] = df.regiao.str.extract(r'Região (\d{2})')[0]

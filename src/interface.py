@@ -16,7 +16,7 @@ def iniciar(demo=False):
     <div>PET-Saúde Digital<small>UFRGS &nbsp; / &nbsp; GAT05</small></div></div>
     """,unsafe_allow_html=True)
     if demo:
-        st.sidebar.caption('Versão online · RS 2024 agregado e simulação independente')
+        st.sidebar.caption('Versão online · RS agregado e simulação independente')
     return st.sidebar.radio('Origem dos dados',['Dados reais','Dados sintéticos'],
                             horizontal=True,key='origem',label_visibility='collapsed')
 
