@@ -1,0 +1,8 @@
+Faker>=25,<40
+numpy>=1.26,<3
+pandas>=2.2,<3
+SQLAlchemy>=2.0,<3
+PyMySQL[rsa]>=1.1,<2
+streamlit>=1.55,<2
+reportlab>=4,<5
+plotly>=5.22,<7

@@ -1,0 +1,122 @@
+"""Teste do painel contra a carga sintetica padrao; opt-in."""
+import os
+from pathlib import Path
+from datetime import date
+import unittest
+
+
+@unittest.skipUnless(os.environ.get('PET_TEST_REAL') == '1', 'Requer bases RS 2024')
+class RealTests(unittest.TestCase):
+    def test_qualidade(self):
+        from streamlit.testing.v1 import AppTest
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app/app.py'), default_timeout=40).run()
+        app.sidebar.radio[1].set_value('Qualidade e consistência').run()
+        self.assertFalse(app.exception)
+        self.assertFalse(app.error)
+        self.assertEqual(app.metric[0].value,'111.988')
+        print([m.value for m in app.metric])
+        campos = app.dataframe[0].value.set_index('Campo')
+        self.assertEqual(campos.loc['Apgar no 5º minuto','Ausentes ou ignorados'],341)
+        self.assertEqual(campos.loc['Escolaridade','Ausentes ou ignorados'],138)
+        grade = app.dataframe[2].value.set_index('Indicador')
+        self.assertEqual(grade.loc['Coletas · pessoas','Zero informado'],1467)
+        self.assertEqual(grade.loc['Consultas · procedimentos','Municípios sem nenhum registro'],440)
+        app.sidebar.selectbox[1].select('430040').run()
+        self.assertEqual(app.metric[0].value,'705')
+        app.select_slider[0].set_range('Jan','Fev').run()
+        grade = app.dataframe[2].value.set_index('Indicador')
+        self.assertEqual(grade.loc['Coletas · procedimentos','Sem registro'],2)
+        self.assertEqual(grade.loc['Coletas · pessoas','Com registro'],2)
+
+    def test_sinasc(self):
+        from streamlit.testing.v1 import AppTest
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app/app.py'), default_timeout=30).run()
+        app.sidebar.radio[1].set_value('Análises avançadas').run()
+        for i, (validos, casos) in enumerate([(None,None),(111730,14549),(111647,1259),
+                                              (111762,11092),(111986,11122)]):
+            box = next(b for b in app.selectbox if b.label=='Cruzamento')
+            box.select(box.options[i]).run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.error)
+            self.assertEqual(app.metric[0].value,'111.988')
+            tabela = app.dataframe[0].value
+            if validos:
+                self.assertEqual(tabela['Pares válidos'].sum(),validos)
+                self.assertEqual(tabela['Casos'].sum(),casos)
+        self.assertEqual(len(tabela),497)
+        app.sidebar.selectbox[1].select('430040').run()
+        self.assertEqual(app.metric[0].value,'705')
+        app.select_slider[0].set_range('Jan','Fev').run()
+        self.assertTrue(0<int(app.metric[0].value)<705)
+
+    def test_alegrete(self):
+        from streamlit.testing.v1 import AppTest
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app/app.py'), default_timeout=30).run()
+        app.sidebar.radio[1].set_value('Triagem neonatal').run()
+        app.sidebar.selectbox[1].select('430040').run()
+        self.assertFalse(app.exception)
+        self.assertEqual([m.value for m in app.metric][:3],['705','263','37,30%'])
+        self.assertEqual(app.radio[0].value,'Pessoas atendidas')
+        self.assertEqual(app.dataframe[0].value['Coletas · pessoas'].sum(),278)
+        self.assertEqual(len(app.get('plotly_chart')),2)
+        app.select_slider[0].set_range('Jan','Fev').run()
+        self.assertEqual(app.metric[2].value,'Indisponível')
+        self.assertFalse(app.exception)
+
+    def test_real(self):
+        from streamlit.testing.v1 import AppTest
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app/app.py'), default_timeout=30).run()
+        self.assertEqual([m.value for m in app.metric][:6],
+                         ['111.988','9.384','9.564','71,68%','Sem datas','52,28%'])
+        self.assertFalse(app.date_input)
+        for i, n in enumerate([497,52,57,357,425,30]):
+            box = next(b for b in app.selectbox if b.label == 'Indicador do mapa')
+            box.select(box.options[i]).run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.error)
+            self.assertEqual(len(app.dataframe[-1].value), n)
+
+
+        app.sidebar.selectbox[1].select('430057').run()
+        app.select_slider[0].set_range('Jan', 'Fev').run()
+        self.assertEqual(app.metric[3].value,'Só RS anual')
+        self.assertEqual(len(app.dataframe[0].value),2)
+        self.assertFalse(app.exception)
+        app.sidebar.radio[1].set_value('Aleitamento materno exclusivo').run()
+        app.sidebar.selectbox[0].select('01').run()
+        self.assertEqual([m.value for m in app.metric][:3],['60,54%','89','147'])
+        app.sidebar.selectbox[0].select('RS').run()
+        for tema, esperado in [('Triagem neonatal','32.626'),('Consulta puerperal','42.274'),('Nascimentos','111.988')]:
+            app.sidebar.radio[1].set_value(tema).run()
+            app.sidebar.selectbox[1].select('RS').run()
+            app.select_slider[0].set_range('Jan','Dez').run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.error)
+            self.assertIn(esperado,[m.value for m in app.metric])
+
+
+@unittest.skipUnless(os.environ.get('PET_TEST_DASHBOARD') == '1', 'Requer carga sintetica padrao')
+class DashboardTests(unittest.TestCase):
+    def test_metrics_filters_and_empty_period(self):
+        from streamlit.testing.v1 import AppTest
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app/app.py'), default_timeout=30).run()
+        app.sidebar.radio[0].set_value('Dados sintéticos').run()
+        self.assertFalse(app.exception)
+        self.assertFalse(app.error)
+        self.assertEqual([m.value for m in app.metric], ['70,00%', '65,00%', '71,29%', '400'])
+        self.assertEqual(len(app.dataframe[0].value), 400)
+        self.assertEqual(len(app.get('plotly_chart')), 3)
+        self.assertEqual(len(app.tabs), 3)
+        app.selectbox[0].select('Centro').run()
+        self.assertFalse(app.exception)
+        self.assertEqual(set(app.dataframe[0].value['Distrito']), {'Centro'})
+        app.selectbox[1].select(1).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(set(app.dataframe[0].value['ID da UBS']), {1})
+        app.selectbox[0].select('Partenon').run()
+        self.assertFalse(app.exception)
+        self.assertEqual(set(app.dataframe[0].value['Distrito']), {'Partenon'})
+        app.date_input[0].set_value((date(2000, 1, 1), date(2000, 1, 2))).run()
+        self.assertFalse(app.exception)
+        self.assertEqual([m.value for m in app.metric], ['—', '—', '—', '0'])
+        self.assertEqual(len(app.dataframe), 0)
