@@ -74,7 +74,9 @@ def mostrar(engine):
             titulo(tema,'Rio Grande do Sul',f'{a} a {b} de {ano}')
             mostrar_mapa(engine,MESES,indices,[f'{ano}-{m+1:02}' for m in range(MESES.index(a),MESES.index(b)+1)])
             return
-        agregado = con.dialect.name == 'sqlite' and tema in ('Análises avançadas','Qualidade e consistência')
+        local_disponivel = (anual_rs.BASE/'cruzamentos_local.sqlite').is_file()
+        regional = con.dialect.name == 'sqlite' or (ano!='2024' and not local_disponivel)
+        agregado = regional and tema in ('Análises avançadas','Qualidade e consistência')
         with st.sidebar:
             reg = st.selectbox('Região de saúde', ['RS'] + list(regioes),
                                format_func=lambda k: regioes.get(k,'Todas as regiões'), key='regiao')
@@ -83,7 +85,7 @@ def mostrar(engine):
             cidade = 'RS'
             a,b = 'Jan',meses_filtro[-1]
             if agregado:
-                st.caption('Versão pública · Análises anuais por região ou estado para proteger grupos pequenos.')
+                st.caption('Análises anuais por região ou estado para proteger grupos pequenos.')
             elif indices != [5]:
                 cidade = st.selectbox('Município', ['RS']+ids,
                     format_func=lambda k: 'Todos' if k=='RS' else locais[k]['nome'],key='cidade')
@@ -108,10 +110,20 @@ def mostrar(engine):
             nascimentos, producao, ame = anual_rs.recorte(ano, meses, regioes)
             total_rs = nascimentos.total.sum(min_count=1)
             nascimentos = nascimentos[nascimentos.ibge.isin(ids)]
-            if tema in ('Análises avançadas','Qualidade e consistência'):
-                anual_rs.analises(tema, nascimentos)
-                return
             pessoas = pd.DataFrame(columns=['territorio','competencia','sigtap','pessoas']).astype({'pessoas':'float64'})
+            if tema in ('Análises avançadas','Qualidade e consistência'):
+                chaves = sorted({locais[k]['regiao'] for k in ids}) if regional else ids
+                with anual_rs.banco_analitico(regional).connect() as analitico:
+                    if tema=='Análises avançadas':
+                        from src.experimental import mostrar_prenatal
+                        from src.sinasc import mostrar_analises
+                        mostrar_prenatal(ids, meses)
+                        mostrar_analises(analitico, params, chaves, locais, regional=regional)
+                    else:
+                        from src.qualidade import mostrar_qualidade
+                        mostrar_qualidade(analitico, ids, locais, meses, nascimentos,
+                                          producao, pessoas, ame, TIPOS, chaves=chaves)
+                return
             if any(i in indices for i in (1,2)):
                 st.caption(f'Sem relatório de pessoas atendidas do SIAPS para {ano}. As quantidades são procedimentos.')
                 if incompleto:

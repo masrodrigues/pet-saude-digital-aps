@@ -64,28 +64,9 @@ def mapa_ano(ano, meses, i, codigo):
             .rename(columns={'ibge':'id','total':'valor'}))
 
 
-def analises(tema, df):
-    if df.empty:
-        st.info('Sem nascimentos registrados no recorte.')
-        return
-    total = df.total.sum()
-    qualidade = tema=='Qualidade e consistência'
-    if qualidade:
-        st.subheader('Completude dos registros de nascimento')
-        campos = {'Peso ao nascer':df.pesos_validos.sum(),'Tipo de parto':df.partos_validos.sum(),
-                  'Consultas de pré-natal':total-df.pn9.sum()}
-        tabela = pd.DataFrame([{'Campo':k,'Válidos':n,'Ausentes ou ignorados':total-n,
-                                'Completude (%)':round(100*n/total,2)} for k,n in campos.items()])
-        st.metric('Nascidos vivos',f'{total:,}'.replace(',','.'))
-        st.dataframe(tabela,hide_index=True)
-        st.caption('A auditoria detalhada entre bases requer a carga completa de 2024.')
-    else:
-        st.subheader('Perfil dos nascimentos')
-        for col,label,num,den in zip(st.columns(3),['Cesáreas','Baixo peso','Sem pré-natal'],
-            [df.cesareas.sum(),df.baixo_peso.sum(),df.pn1.sum()],
-            [df.partos_validos.sum(),df.pesos_validos.sum(),total-df.pn9.sum()]):
-            col.metric(label,f'{100*num/den:.2f}%'.replace('.',',') if den else 'Sem dados')
-        st.caption('Percentuais entre registros válidos de cada indicador. Os cruzamentos individuais estão disponíveis em 2024.')
-        grupos = df[['pn1','pn2','pn3','pn4','pn9']].sum()
-        st.dataframe(pd.DataFrame({'Consultas de pré-natal':['Nenhuma','1 a 3','4 a 6','7 ou mais','Ignorado'],
-                                   'Nascidos vivos':grupos.values}),hide_index=True)
+
+@st.cache_resource
+def banco_analitico(regional):
+    from sqlalchemy import create_engine
+    arquivo = BASE / ('cruzamentos_rs.sqlite' if regional else 'cruzamentos_local.sqlite')
+    return create_engine(f'sqlite:///file:{arquivo.as_posix()}?mode=ro&immutable=1&uri=true')

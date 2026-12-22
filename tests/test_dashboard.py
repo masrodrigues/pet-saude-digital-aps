@@ -26,6 +26,35 @@ class RealTests(unittest.TestCase):
         app.selectbox(key='ano_filtro').set_value('2024').run()
         self.assertEqual(app.metric[0].value,'111.988')
 
+    def test_cruzamentos_anuais(self):
+        from streamlit.testing.v1 import AppTest
+        entry = os.getenv('PET_ENTRYPOINT','app/app.py')
+        publico = entry=='streamlit_app.py'
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/entry),default_timeout=45).run()
+        for ano,n,casos in [('2023',120974,[12050,15361,1325,12038,12062]),
+                            ('2025',115752,[11039,14964,1312,11014,11050]),
+                            ('2026',72190,[6960,9473,893,6936,6972])]:
+            app.radio(key='pagina').set_value('Análises avançadas').run()
+            app.selectbox(key='ano_filtro').set_value(ano).run()
+            if ano=='2026' and not publico:
+                app.select_slider(key='periodo2026').set_range('Jan','Ago').run()
+            self.assertFalse(app.exception or app.error)
+            box = next(b for b in app.selectbox if b.label=='Cruzamento')
+            self.assertEqual(len(box.options),4 if publico else 5)
+            for i,op in enumerate(box.options):
+                next(b for b in app.selectbox if b.label=='Cruzamento').select(op).run()
+                self.assertFalse(app.exception or app.error)
+                self.assertEqual(int(app.metric[0].value.replace('.','')),n)
+                self.assertEqual(int(app.metric[2].value.replace('.','')),casos[i])
+            app.radio(key='pagina').set_value('Qualidade e consistência').run()
+            self.assertFalse(app.exception or app.error)
+            self.assertEqual(len(app.dataframe[0].value),7)
+            self.assertEqual(int(app.metric[0].value.replace('.','')),n)
+            app.selectbox(key='regiao').set_value('01').run()
+            self.assertFalse(app.exception or app.error)
+            self.assertTrue(0<int(app.metric[0].value.replace('.',''))<n)
+            app.selectbox(key='regiao').set_value('RS').run()
+
     def test_qualidade(self):
         from streamlit.testing.v1 import AppTest
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / os.getenv('PET_ENTRYPOINT','app/app.py')), default_timeout=40).run()

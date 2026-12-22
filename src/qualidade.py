@@ -1,4 +1,4 @@
-"""Auditoria agregada das bases reais de 2024."""
+"""Auditoria agregada das bases reais."""
 from pathlib import Path
 
 import pandas as pd
@@ -29,23 +29,31 @@ def matriz_mensal(ids, meses, nascimentos, producao, pessoas, tipos):
     return grade.astype('Int64')
 
 
-def mostrar_qualidade(con, ids, locais, meses, nascimentos, producao, pessoas, ame, tipos):
+def mostrar_qualidade(con, ids, locais, meses, nascimentos, producao, pessoas, ame, tipos, chaves=None):
+    ano = meses[0][:4]
     online = con.dialect.name == 'sqlite'
     sql = SQL
     if online:
         campos = ['total','completos','divergentes','mes_div','peso_div','gest_div','apgar_div']
+        if ano!='2024':
+            campos = ['total','completos']
         campos += [k+s for k in CAMPOS for s in ('_a','_i')]
         sql = 'SELECT '+','.join(f'COALESCE(SUM({k}),0) AS {k}' for k in campos)
         sql += ' FROM Resumo WHERE ibge_res IN :ids AND competencia BETWEEN :inicio AND :fim'
     q = text(sql).bindparams(bindparam('ids',expanding=True))
-    r = con.execute(q,dict(ids=ids,inicio=meses[0],fim=meses[-1])).mappings().one()
+    r = con.execute(q,dict(ids=chaves or ids,inicio=meses[0],fim=meses[-1])).mappings().one()
     n = r['total']
     grade = matriz_mensal(ids,meses,nascimentos,producao,pessoas,tipos)
     st.caption('Qualidade e consistência · Dados reais · A unidade de análise é o nascimento ou o município em cada mês.')
     a,b,c = st.columns(3)
     a.metric('Nascimentos avaliados',f'{n:,}'.replace(',','.'))
     b.metric('Com os 7 campos válidos',f"{100*r['completos']/n:.2f}%".replace('.',',') if n else 'Sem dados')
-    c.metric('Com divergência interna',int(r['divergentes']) if n else 'Sem dados')
+    if ano=='2024':
+        c.metric('Com divergência interna',int(r['divergentes']) if n else 'Sem dados')
+    else:
+        c.metric('Com pelo menos uma lacuna',int(n-r['completos']) if n else 'Sem dados')
+        grade = grade.drop(columns=[k for k in grade if k.endswith('· pessoas')])
+        st.caption('SIAPS indisponível para este ano. A grade considera nascimentos e procedimentos.')
     campos, testes, territorio, fontes = st.tabs(['Preenchimento','Consistência','Lacunas municipais','Referências anuais'])
     with campos:
         if not n:
@@ -67,17 +75,24 @@ def mostrar_qualidade(con, ids, locais, meses, nascimentos, producao, pessoas, a
             st.dataframe(df,hide_index=True,use_container_width=True)
             baixar(df,'qualidade_dos_campos')
     with testes:
-        st.write('Comparamos o valor de origem com a classificação gravada no banco. Cada nascimento divergente conta uma vez no cartão, mesmo quando falha em vários testes.')
-        regras = {'mes_div':'Mês do nascimento × competência','peso_div':'Peso × faixa de peso',
-                  'gest_div':'Semanas × classificação gestacional','apgar_div':'Apgar × faixa no 5º minuto'}
-        if n:
-            st.dataframe(pd.DataFrame([(v,int(r[k])) for k,v in regras.items()],
-                         columns=['Verificação','Divergências']),hide_index=True,use_container_width=True)
+        if ano!='2024':
+            st.info('O arquivo original não contém as classificações derivadas da edição de 2024. Verificamos o preenchimento, os domínios e os totais mensais por município.')
+            if int(n)==int(nascimentos.total.sum()):
+                st.success(f'Os {n} nascimentos do recorte conferem com a série histórica.')
+            else:
+                st.error('Total divergente da série histórica.')
         else:
-            st.info('Sem registros para testar.')
+            st.write('Comparamos o valor de origem com a classificação gravada no banco. Cada nascimento divergente conta uma vez no cartão, mesmo quando falha em vários testes.')
+            regras = {'mes_div':'Mês do nascimento × competência','peso_div':'Peso × faixa de peso',
+                      'gest_div':'Semanas × classificação gestacional','apgar_div':'Apgar × faixa no 5º minuto'}
+            if n:
+                st.dataframe(pd.DataFrame([(v,int(r[k])) for k,v in regras.items()],
+                             columns=['Verificação','Divergências']),hide_index=True,use_container_width=True)
+            else:
+                st.info('Sem registros para testar.')
         st.caption('O domínio verificado inclui números positivos para idade, peso e semanas, códigos de escolaridade de 1 a 5, sexo 1 ou 2, parto vaginal ou cesáreo e Apgar de 00 a 10. Valores extremos positivos não são automaticamente erros. Os testes não comprovam exatidão clínica.')
         with st.expander('Regras e consulta SQL'):
-            st.code(SQL,language='sql')
+            st.code(sql,language='sql')
     with territorio:
         st.write(f'**{len(ids)} municípios × {len(meses)} meses** · Cada linha do resumo avalia {len(grade)} combinações de município e mês.')
         resumo = pd.DataFrame({'Com registro':grade.count(),'Zero informado':grade.eq(0).sum(),
@@ -99,6 +114,22 @@ def mostrar_qualidade(con, ids, locais, meses, nascimentos, producao, pessoas, a
             st.dataframe(detalhe,hide_index=True,use_container_width=True)
             baixar(detalhe,'registros_municipais')
     with fontes:
+        if ano!='2024':
+            from src.ano import pntn
+            from src.serie import carregar
+            df = carregar()
+            total = int(df.loc[df.Ano==ano,'total'].sum())
+            st.info(f'Referência estadual de {ano} · {total} nascimentos no SINASC, independentemente do recorte.')
+            painel = pntn(ano)
+            if painel:
+                st.write(f'PNTN · {painel.nascimentos_pntn} nascimentos de referência. Diferença absoluta de {abs(total-painel.nascimentos_pntn)}.')
+            else:
+                st.caption('Sem referência anual do PNTN.')
+            if not ame.empty:
+                st.write(f'SISVAN · {ame.codigo_regiao.nunique()} regiões com {ame.ame.sum()} crianças em aleitamento exclusivo entre {ame.acompanhados.sum()} acompanhadas.')
+            else:
+                st.caption('Sem relatório anual do SISVAN.')
+            return
         st.info('Verificações fixas do RS em 2024, independentes dos filtros municipais e mensais.')
         total = con.execute(text('SELECT SUM(total) FROM Resumo' if online else
                                  "SELECT COUNT(*) FROM Real_Nascimento WHERE fonte='sinasc_rs_2024'")).scalar_one()

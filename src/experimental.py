@@ -8,14 +8,15 @@ BASE = Path(__file__).resolve().parents[1] / 'database'
 
 
 def mostrar_prenatal(ids, meses):
-    df = pd.read_csv(BASE / 'prenatal_rs.csv', dtype={'ibge': str})
+    from src.serie import carregar
+    df = carregar()
     recorte = df[df.ibge.isin(ids) & df.mes.isin(meses)]
     st.subheader('Consultas de pré-natal')
-    st.caption('SINASC 2024 · Nascidos vivos por residência materna e mês de nascimento. Uma gestação múltipla pode gerar mais de um registro.')
+    st.caption('SINASC '+meses[0][:4]+' · Nascidos vivos por residência materna e mês de nascimento. Uma gestação múltipla pode gerar mais de um registro.')
     if recorte.empty:
         st.info('Sem registros para o período e território selecionados.')
         return
-    totais = recorte.groupby('codigo').total.sum().reindex([1, 2, 3, 4, 9], fill_value=0)
+    totais = recorte[['pn1','pn2','pn3','pn4','pn9']].sum()
     totais.index = ['Nenhuma', '1 a 3', '4 a 6', '7 ou mais', 'Ignorado']
     tabela = totais.rename_axis('Consultas').reset_index(name='Nascidos vivos')
     tabela['% do total'] = (100 * totais / totais.sum()).round(2).to_numpy()

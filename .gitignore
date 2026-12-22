@@ -6,3 +6,7 @@ data/
 
 .streamlit/secrets.toml
 database/rs2024.tmp
+
+database/cruzamentos_local.sqlite
+database/*.sqlite.tmp
+database/*.sqlite.tmp-journal

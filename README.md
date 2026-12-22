@@ -260,3 +260,11 @@ Depois de atualizar uma edição, revise a cobertura mensal, os totais de refer�
 O importador do SIAPS recebe os caminhos dos CSVs como argumentos de python scripts/serie_siaps.py. Use um arquivo por ano e procedimento, com competências contínuas desde janeiro, pessoas com procedimentos realizados, estado Rio Grande do Sul, sem outras restrições territoriais. Para triagem, selecione menores de um ano. Para consulta puerperal, mantenha todas as idades. O painel usa apenas a linha Total do relatório estadual.
 
 O relatório do SISVAN de 2026 foi transcrito da consulta em tela e conferido pelo total estadual. O script usa a transcrição quando a planilha do ano não está disponível.
+
+### Cruzamentos do SINASC de 2023, 2025 e 2026
+
+Com os quatro ZIPs originais em data/ e a série histórica já gerada, execute `python scripts/cruzamentos.py` antes de reconstruir a imagem da aplicação. A rotina usa os critérios das consultas SQL do projeto, processa os nascimentos em memória e confere os totais por município e competência com a série. A edição de 2024 continua no MySQL local e em rs2024.sqlite na demonstração.
+
+- database/cruzamentos_rs.sqlite contém contagens por região e ano. O mês 01 é a chave técnica da competência anual. Para 2026, o acumulado inclui os meses disponíveis até agosto.
+- database/cruzamentos_local.sqlite contém contagens municipais mensais e fica fora do Git. Sem esse arquivo, as edições adicionais usam a visão regional.
+- O painel de qualidade mostra os sete campos do SINASC. A comparação com faixas classificadas separadamente só existe na edição de 2024. Nas demais, a conferência usa os totais de nascimentos da série histórica.
